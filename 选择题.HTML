@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>初三道法 · 云端战神系统</title>
+    <!-- 引入Supabase客户端 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- 引入 xlsx -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        /* 样式保持不变（和之前一样） */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
+        body { background: linear-gradient(145deg, #dad0bb, #b9a98b); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .main-card { max-width: 1300px; width: 100%; background: #fefaf2; border-radius: 50px; box-shadow: 0 25px 45px -10px #4d3e2b, 0 0 0 3px #f0e0c6 inset; overflow: hidden; }
+        .login-overlay { padding: 40px 35px; background: #fffbf2; }
+        .login-title { font-size: 2.5rem; font-weight: 700; color: #2d4f2d; text-align: center; margin-bottom: 25px; }
+        .login-input-group { max-width: 400px; margin: 30px auto; }
+        .login-input { width: 100%; padding: 18px 25px; font-size: 1.3rem; border-radius: 60px; border: 3px solid #9f8d66; margin-bottom: 20px; background: #fffcf0; }
+        .login-btn { background: #528a4e; color: white; border: none; padding: 16px; font-size: 1.8rem; border-radius: 60px; width: 100%; font-weight: 600; border: 2px solid #2e6329; box-shadow: 0 6px 0 #23521e; cursor: pointer; }
+        .login-btn:active { transform: translateY(6px); box-shadow: none; }
+        .login-hint { text-align: center; color: #5f4f33; font-size: 1.2rem; margin-top: 20px; }
+        .logout-bar { display: flex; justify-content: space-between; align-items: center; padding: 15px 28px; background: #efe3cf; border-bottom: 2px solid #b9a480; }
+        .user-info { font-size: 1.5rem; background: #b3a27f; color: white; padding: 8px 28px; border-radius: 40px; }
+        .logout-btn { background: #b59d79; border: none; padding: 10px 28px; border-radius: 60px; color: white; font-weight: 600; font-size: 1.2rem; cursor: pointer; border: 2px solid #836f48; box-shadow: 0 4px 0 #5e4e31; }
+        .logout-btn:active { transform: translateY(4px); box-shadow: none; }
+        .grade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; padding: 30px; }
+        .grade-card { background: #eadbc0; border: 4px solid #9f8d66; border-radius: 50px; padding: 30px 10px; text-align: center; font-size: 1.8rem; font-weight: 600; color: #2d442d; cursor: pointer; box-shadow: 0 8px 0 #786b48; transition: 0.07s; }
+        .grade-card:active { transform: translateY(8px); box-shadow: none; }
+        .grade-card.completed { background: #c8e0be; border-color: #2a6125; color: #1d471d; box-shadow: 0 8px 0 #1d4f1d; }
+        .admin-panel { padding: 30px; background: #e2d7c0; }
+        .section-title { font-size: 2.2rem; font-weight: 600; color: #1d421d; margin: 40px 0 20px; border-left: 15px solid #6c8c5a; padding-left: 20px; }
+        .upload-card { background: #cdbb9b; border-radius: 30px; padding: 25px; margin-bottom: 30px; border: 3px solid #9b875d; }
+        .flex-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+        .file-label { font-size: 1.3rem; font-weight: 600; color: #1d3a1d; min-width: 120px; }
+        input[type="file"] { background: white; padding: 12px 20px; border-radius: 60px; flex: 1; border: 2px solid #718f67; }
+        .btn { background: #ebdbc2; padding: 12px 28px; border-radius: 60px; font-size: 1.2rem; font-weight: 600; border: 2px solid #b29e76; box-shadow: 0 5px 0 #8a7a59; cursor: pointer; }
+        .btn:active { transform: translateY(5px); box-shadow: none; }
+        .btn.green { background: #528a4e; border-color: #2e6329; color: white; box-shadow: 0 5px 0 #23521e; }
+        .btn.brown { background: #b58d61; border-color: #836e48; color: white; }
+        .template-note { margin-top: 15px; color: #2c4d2c; font-size: 1.2rem; background: #f4ecd9; padding: 10px 20px; border-radius: 40px; }
+        .quiz-area { padding: 30px; }
+        .stats-row { display: flex; gap: 30px; background: #e7dcc8; border-radius: 60px; padding: 18px 28px; margin-bottom: 30px; border: 2px solid #b7a682; }
+        .stat-badge { background: #3d613b; color: white; padding: 8px 28px; border-radius: 50px; font-size: 1.4rem; font-weight: 600; display: flex; gap: 12px; }
+        .stat-badge span { background: #f4e1b0; color: #1b4a1b; padding: 0 16px; border-radius: 40px; font-size: 1.8rem; }
+        .quiz-window { background: #fffcf0; border-radius: 40px; padding: 28px; border: 2px solid #cdbc9a; box-shadow: 0 12px 0 #a39474; }
+        .question-text { font-size: 1.8rem; font-weight: 600; margin: 25px 0; color: #1a351a; }
+        .option-item { background: #efe3cf; border: 2px solid #b9a480; border-radius: 60px; padding: 16px 25px; margin-bottom: 12px; font-size: 1.3rem; display: flex; align-items: center; gap: 20px; cursor: pointer; box-shadow: 0 5px 0 #9a8b6c; }
+        .option-item.selected { background: #c8e0be; border-color: #397335; box-shadow: 0 5px 0 #2a6125; }
+        .prefix { background: #7b6a48; color: white; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .selected .prefix { background: #1d691d; }
+        .feedback-area { background: #fff5de; border-radius: 40px; padding: 18px; margin: 15px 0; font-size: 1.3rem; border-left: 15px solid #c2a561; }
+        .feedback-area.correct { border-left-color: #2f9e44; background: #e2f3da; }
+        .feedback-area.wrong { border-left-color: #bc3f2f; background: #ffe3dd; }
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: #fff9e8; padding: 40px; border-radius: 70px; text-align: center; max-width: 600px; border: 8px solid #dbb463; }
+        .congrats-img { font-size: 5rem; margin-bottom: 20px; }
+        .congrats-text { font-size: 2.5rem; font-weight: 700; color: #b45f2b; margin-bottom: 30px; white-space: pre-line; }
+        .modal-btn { background: #528a4e; color: white; border: none; padding: 15px 50px; border-radius: 60px; font-size: 1.8rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+<div class="main-card" id="app">
+    <!-- 登录界面 -->
+    <div v-if="!loggedIn" class="login-overlay">
+        <div class="login-title">🔐 道德与法治 · 云端战神系统</div>
+        <div class="login-input-group">
+            <input type="text" v-model="loginUsername" placeholder="用户名" class="login-input">
+            <input type="password" v-model="loginPassword" placeholder="密码" class="login-input">
+            <button class="login-btn" @click="handleLogin">登录</button>
+        </div>
+        <div class="login-hint">管理员: lixin / 173925<br>云端存储 · 所有学生共用题库</div>
+    </div>
+
+    <!-- 登录后主界面 -->
+    <template v-else>
+        <div class="logout-bar">
+            <span class="user-info">👤 {{ currentUser }} · {{ userRole === 'admin' ? '管理员' : '学生' }}</span>
+            <button class="logout-btn" @click="logout">🚪 退出</button>
+        </div>
+
+        <!-- 管理员界面 -->
+        <div v-if="userRole === 'admin'" class="admin-panel">
+            <h2 style="font-size:2.8rem; color:#1b4b1b; margin-bottom:20px;">⚙️ 管理员控制台</h2>
+            
+            <!-- 用户批量上传 -->
+            <div class="section-title">👥 批量上传用户</div>
+            <div class="upload-card">
+                <div class="flex-row">
+                    <span class="file-label">模板下载</span>
+                    <button class="btn brown" @click="downloadUserTemplate">📥 下载用户模板.csv</button>
+                </div>
+                <div style="margin: 20px 0;" class="flex-row">
+                    <span class="file-label">上传文件</span>
+                    <input type="file" id="userFile" accept=".csv,.xls,.xlsx" @change="previewUserFile">
+                </div>
+                <div v-if="userPreviewList.length" class="template-note">
+                    <p>预览前5条：</p>
+                    <ul>
+                        <li v-for="(u,idx) in userPreviewList.slice(0,5)" :key="idx">{{ u.username }} - {{ u.password }}</li>
+                    </ul>
+                    <button class="btn green" @click="confirmUploadUsers">✅ 确认上传到云端</button>
+                    <button class="btn" @click="cancelUserPreview">取消</button>
+                </div>
+            </div>
+
+            <!-- 题库批量上传 -->
+            <div class="section-title">📚 分年级题库上传</div>
+            <div v-for="grade in gradeList" :key="grade" class="upload-card">
+                <h3 style="font-size:1.8rem; margin-bottom:15px;">{{ grade }}</h3>
+                <div class="flex-row">
+                    <span class="file-label">模板下载</span>
+                    <button class="btn brown" @click="downloadQuestionTemplate(grade)">📥 下载 {{ grade }} 模板.csv</button>
+                </div>
+                <div style="margin: 20px 0;" class="flex-row">
+                    <span class="file-label">上传文件</span>
+                    <input type="file" :id="'qfile_'+grade" accept=".csv,.xls,.xlsx" @change="previewQuestionFile(grade, $event)">
+                </div>
+                <div v-if="questionPreview[grade] && questionPreview[grade].length" class="template-note">
+                    <p>预览前3题：</p>
+                    <ul>
+                        <li v-for="(q,idx) in questionPreview[grade].slice(0,3)" :key="idx">{{ q.text }} (答案:{{ 'ABCD'[q.answer] }})</li>
+                    </ul>
+                    <button class="btn green" @click="confirmUploadQuestions(grade)">✅ 确认上传到云端</button>
+                    <button class="btn" @click="cancelQuestionPreview(grade)">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 学生界面 -->
+        <div v-if="userRole === 'user'">
+            <div class="grade-grid">
+                <div v-for="grade in gradeList" :key="grade" 
+                     class="grade-card" 
+                     :class="{ completed: userProgress[grade] === true }"
+                     @click="selectGrade(grade)">
+                    {{ grade }} <span v-if="userProgress[grade] === true">✅</span>
+                </div>
+            </div>
+
+            <div v-if="currentGrade" class="quiz-area">
+                <div class="stats-row">
+                    <div class="stat-badge">📚 {{ currentGrade }} 剩余 <span>{{ activeBank.length }}</span></div>
+                    <div class="stat-badge">✅ 已攻克 <span>{{ totalCount[currentGrade] - activeBank.length }}</span></div>
+                </div>
+                <div class="quiz-window">
+                    <div class="question-text">{{ currentQuestion ? currentQuestion.text : '点击抽题开始' }}</div>
+                    <div v-if="currentQuestion">
+                        <div v-for="(opt, idx) in currentQuestion.options" :key="idx"
+                             class="option-item" :class="{ selected: selectedIndex === idx }"
+                             @click="selectOption(idx)">
+                            <span class="prefix">{{ String.fromCharCode(65 + idx) }}</span>
+                            <span>{{ opt }}</span>
+                        </div>
+                    </div>
+                    <div class="feedback-area" :class="feedbackClass" v-if="feedbackMessage">{{ feedbackMessage }}</div>
+                    <div>
+                        <button class="btn" @click="drawQuestion" :disabled="activeBank.length === 0">🎲 抽题</button>
+                        <button class="btn green" @click="submitAnswer" :disabled="!canSubmit">✅ 提交</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- 模态框 -->
+    <div class="modal" v-if="showGradeCompleteModal">
+        <div class="modal-content">
+            <div class="congrats-img">🎉📜</div>
+            <div class="congrats-text">恭喜 {{ currentUser }} 完成 {{ completedGradeName }}<br>祝你中考顺利，金榜题名！</div>
+            <button class="modal-btn" @click="closeGradeModal">继续</button>
+        </div>
+    </div>
+    <div class="modal" v-if="showAllCompleteModal">
+        <div class="modal-content">
+            <div class="congrats-img">🏆⚡</div>
+            <div class="congrats-text">{{ currentUser }} 加冕题海战神！</div>
+            <button class="modal-btn" @click="closeAllModal">荣耀</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const { createClient } = supabase
+
+// ===== 在这里填入你的Supabase配置 =====
+const SUPABASE_URL = 'https://https://uofygfyxlxljffufwmba.supabase.co'  // 替换为你的Project URL
+const SUPABASE_ANON_KEY = 'sb_publishable_ber3ajUtXK7Zn5umidIO_Q_p0fvZOLi'        // 替换为你的anon key
+
+const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+const GRADE_LIST = ['七年级上册','七年级下册','八年级上册','八年级下册','九年级上册','九年级下册'];
+
+new Vue({
+    el: '#app',
+    data: {
+        loggedIn: false,
+        userRole: null,
+        currentUser: '',
+        loginUsername: '',
+        loginPassword: '',
+        
+        // 云端数据
+        userList: [],
+        questionBank: {},
+        userProgress: {},
+        
+        // 预览数据
+        userPreviewList: [],
+        userPreviewFileData: null,
+        questionPreview: {},
+        questionPreviewFile: {},
+        
+        // 练习状态
+        currentGrade: null,
+        activeBank: [],
+        currentQuestion: null,
+        selectedIndex: null,
+        feedbackMessage: '',
+        feedbackType: '',
+        
+        // 模态框
+        showGradeCompleteModal: false,
+        showAllCompleteModal: false,
+        completedGradeName: '',
+    },
+
+    computed: {
+        gradeList() { return GRADE_LIST; },
+        canSubmit() { return this.currentQuestion && this.selectedIndex !== null && this.activeBank.length > 0; },
+        feedbackClass() { return this.feedbackType; },
+        totalCount() {
+            let obj = {};
+            GRADE_LIST.forEach(g => { obj[g] = this.questionBank[g] ? this.questionBank[g].length : 0; });
+            return obj;
+        }
+    },
+
+    methods: {
+        async handleLogin() {
+            const user = this.loginUsername.trim();
+            const pwd = this.loginPassword.trim();
+            
+            // 管理员登录
+            if (user === 'lixin' && pwd === '173925') {
+                this.loggedIn = true;
+                this.userRole = 'admin';
+                this.currentUser = 'lixin';
+                await this.loadAllData();
+                return;
+            }
+            
+            // 普通用户登录 - 从云端验证
+            const { data, error } = await supabaseClient
+                .from('users')
+                .select('*')
+                .eq('username', user)
+                .eq('password', pwd);
+                
+            if (data && data.length > 0) {
+                this.loggedIn = true;
+                this.userRole = 'user';
+                this.currentUser = user;
+                await this.loadAllData();
+                await this.loadUserProgress(user);
+            } else {
+                alert('用户名或密码错误');
+            }
+        },
+
+        async loadAllData() {
+            // 加载所有题库
+            const { data: questions } = await supabaseClient.from('questions').select('*');
+            let bank = {};
+            GRADE_LIST.forEach(g => bank[g] = []);
+            if (questions) {
+                questions.forEach(q => {
+                    if (!bank[q.grade]) bank[q.grade] = [];
+                    bank[q.grade].push({
+                        id: q.id,
+                        text: q.text,
+                        options: [q.option_a, q.option_b, q.option_c, q.option_d],
+                        answer: q.answer
+                    });
+                });
+            }
+            this.questionBank = bank;
+
+            // 加载所有用户（管理员用）
+            if (this.userRole === 'admin') {
+                const { data: users } = await supabaseClient.from('users').select('*');
+                this.userList = users || [];
+            }
+        },
+
+        async loadUserProgress(username) {
+            const { data } = await supabaseClient
+                .from('progress')
+                .select('*')
+                .eq('username', username);
+                
+            let progress = {};
+            GRADE_LIST.forEach(g => progress[g] = false);
+            
+            if (data) {
+                data.forEach(p => {
+                    progress[p.grade] = p.completed;
+                });
+            }
+            this.userProgress = progress;
+        },
+
+        async saveUserProgress(username, grade, completed, remainingIds) {
+            // 检查是否存在
+            const { data: existing } = await supabaseClient
+                .from('progress')
+                .select('*')
+                .eq('username', username)
+                .eq('grade', grade);
+                
+            if (existing && existing.length > 0) {
+                await supabaseClient
+                    .from('progress')
+                    .update({ completed, remaining_ids: remainingIds })
+                    .eq('username', username)
+                    .eq('grade', grade);
+            } else {
+                await supabaseClient
+                    .from('progress')
+                    .insert([{ username, grade, completed, remaining_ids: remainingIds }]);
+            }
+        },
+
+        downloadUserTemplate() {
+            const data = [['用户名', '密码']];
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '用户模板');
+            XLSX.writeFile(wb, '用户批量导入模板.csv');
+        },
+
+        previewUserFile(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                let users = [];
+                for (let i=1; i<rows.length; i++) {
+                    if (rows[i].length >= 2 && rows[i][0] && rows[i][1]) {
+                        users.push({ username: String(rows[i][0]).trim(), password: String(rows[i][1]).trim() });
+                    }
+                }
+                this.userPreviewFileData = users;
+                this.userPreviewList = users.slice(0,5);
+            };
+            reader.readAsArrayBuffer(file);
+        },
+
+        async confirmUploadUsers() {
+            if (this.userPreviewFileData) {
+                // 清空原表
+                await supabaseClient.from('users').delete().neq('id', 0);
+                // 批量插入
+                const { error } = await supabaseClient.from('users').insert(this.userPreviewFileData);
+                if (!error) {
+                    alert(`成功导入 ${this.userPreviewFileData.length} 位用户到云端`);
+                    this.userList = this.userPreviewFileData;
+                    this.userPreviewList = [];
+                    this.userPreviewFileData = null;
+                    document.getElementById('userFile').value = '';
+                } else {
+                    alert('上传失败：' + error.message);
+                }
+            }
+        },
+
+        cancelUserPreview() {
+            this.userPreviewList = [];
+            this.userPreviewFileData = null;
+            document.getElementById('userFile').value = '';
+        },
+
+        downloadQuestionTemplate(grade) {
+            const data = [['题目', '正确答案(0-A,1-B,2-C,3-D)', '选项A', '选项B', '选项C', '选项D']];
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '题库模板');
+            XLSX.writeFile(wb, `${grade}题库模板.csv`);
+        },
+
+        previewQuestionFile(grade, ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                let questions = [];
+                for (let i=1; i<rows.length; i++) {
+                    const r = rows[i];
+                    if (r.length < 6) continue;
+                    questions.push({
+                        grade: grade,
+                        text: String(r[0] || '').trim(),
+                        option_a: String(r[2] || '').trim(),
+                        option_b: String(r[3] || '').trim(),
+                        option_c: String(r[4] || '').trim(),
+                        option_d: String(r[5] || '').trim(),
+                        answer: parseInt(r[1])
+                    });
+                }
+                if (!this.questionPreview) this.questionPreview = {};
+                this.$set(this.questionPreview, grade, questions.slice(0,3));
+                if (!this.questionPreviewFile) this.questionPreviewFile = {};
+                this.$set(this.questionPreviewFile, grade, questions);
+            };
+            reader.readAsArrayBuffer(file);
+        },
+
+        async confirmUploadQuestions(grade) {
+            if (this.questionPreviewFile && this.questionPreviewFile[grade]) {
+                const full = this.questionPreviewFile[grade];
+                // 删除该年级原有题目
+                await supabaseClient.from('questions').delete().eq('grade', grade);
+                // 插入新题目
+                const { error } = await supabaseClient.from('questions').insert(full);
+                if (!error) {
+                    alert(`${grade} 题库已更新，共 ${full.length} 题`);
+                    await this.loadAllData();
+                    this.$set(this.questionPreview, grade, null);
+                    this.$set(this.questionPreviewFile, grade, null);
+                    document.getElementById('qfile_'+grade).value = '';
+                } else {
+                    alert('上传失败：' + error.message);
+                }
+            }
+        },
+
+        cancelQuestionPreview(grade) {
+            this.$set(this.questionPreview, grade, null);
+            this.$set(this.questionPreviewFile, grade, null);
+            document.getElementById('qfile_'+grade).value = '';
+        },
+
+        async selectGrade(grade) {
+            if (this.userProgress[grade] === true) {
+                alert('该年级已完成');
+                return;
+            }
+            this.currentGrade = grade;
+            
+            // 加载该年级所有题目
+            const questions = this.questionBank[grade] || [];
+            // 从progress加载剩余题目ID
+            const { data } = await supabaseClient
+                .from('progress')
+                .select('remaining_ids')
+                .eq('username', this.currentUser)
+                .eq('grade', grade);
+                
+            if (data && data.length > 0 && data[0].remaining_ids) {
+                // 有剩余记录，按ID加载
+                const ids = data[0].remaining_ids;
+                this.activeBank = questions.filter(q => ids.includes(q.id));
+            } else {
+                // 新开始，全部题目
+                this.activeBank = JSON.parse(JSON.stringify(questions));
+            }
+        },
+
+        drawQuestion() {
+            if (this.activeBank.length === 0) { this.currentQuestion = null; return; }
+            const rand = Math.floor(Math.random() * this.activeBank.length);
+            this.currentQuestion = this.activeBank[rand];
+            this.selectedIndex = null;
+            this.feedbackMessage = '';
+        },
+
+        selectOption(idx) {
+            if (!this.currentQuestion) return;
+            if (this.feedbackMessage) { this.feedbackMessage = ''; this.feedbackType = ''; }
+            this.selectedIndex = idx;
+        },
+
+        async submitAnswer() {
+            if (!this.canSubmit) return;
+            const q = this.currentQuestion;
+            
+            if (this.selectedIndex === q.answer) {
+                // 答对：移除
+                const idx = this.activeBank.findIndex(item => item.id === q.id);
+                if (idx !== -1) this.activeBank.splice(idx, 1);
+                
+                // 保存剩余题目到云端
+                const remainingIds = this.activeBank.map(item => item.id);
+                await this.saveUserProgress(
+                    this.currentUser, 
+                    this.currentGrade, 
+                    this.activeBank.length === 0, 
+                    remainingIds
+                );
+                
+                this.feedbackMessage = '✅ 正确！移除题目。';
+                this.feedbackType = 'correct';
+
+                if (this.activeBank.length === 0) {
+                    this.$set(this.userProgress, this.currentGrade, true);
+                    this.completedGradeName = this.currentGrade;
+                    this.showGradeCompleteModal = true;
+                    this.currentQuestion = null;
+
+                    const allDone = GRADE_LIST.every(g => this.userProgress[g] === true);
+                    if (allDone) this.showAllCompleteModal = true;
+                    return;
+                }
+                this.drawQuestion();
+            } else {
+                this.feedbackMessage = `❌ 错误。正确答案是 ${String.fromCharCode(65+q.answer)} : ${q.options[q.answer]}`;
+                this.feedbackType = 'wrong';
+            }
+        },
+
+        closeGradeModal() { this.showGradeCompleteModal = false; this.completedGradeName = ''; },
+        closeAllModal() { this.showAllCompleteModal = false; },
+        
+        logout() {
+            this.loggedIn = false;
+            this.userRole = null;
+            this.currentUser = '';
+            this.currentGrade = null;
+            this.loginUsername = '';
+            this.loginPassword = '';
+        }
+    }
+});
+</script>
+</body>
+</html>
